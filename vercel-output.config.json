@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "routes": [
+    {
+      "src": "/(.*)",
+      "has": [{ "type": "host", "value": "kedma.xyz" }],
+      "headers": { "Location": "https://www.kedma.xyz/$1" },
+      "status": 308
+    }
+  ]
+}

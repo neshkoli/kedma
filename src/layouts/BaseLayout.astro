@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import Analytics from '@/components/Analytics.astro';
+import { canonicalHref } from '@/lib/canonical';
 import { withBase } from '@/lib/paths';
 
 interface Props {
@@ -10,8 +11,9 @@ interface Props {
 }
 
 const { title, description = 'קדמא - פודקאסט על היסטוריה יהודית עם נעם אשכולי', image } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.url.origin);
-const absoluteUrl = (path: string) => new URL(path, Astro.url.origin).toString();
+const site = Astro.site ?? Astro.url;
+const canonical = canonicalHref(Astro.url.pathname, site);
+const absoluteUrl = (path: string) => new URL(path, site).toString();
 const tamarFontUrl = withBase('fonts/EFT_Tamar.ttf');
 ---
 

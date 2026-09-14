@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p .vercel/output/static
           cp -R dist/* .vercel/output/static/
-          printf '{"version":3}\n' > .vercel/output/config.json
+          cp vercel-output.config.json .vercel/output/config.json
 
       - name: Deploy to Vercel
         run: vercel deploy --prebuilt --prod --yes --token=${{ secrets.VERCEL_TOKEN }}
