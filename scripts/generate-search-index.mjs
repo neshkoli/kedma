@@ -36,12 +36,48 @@ function parseFrontmatter(raw) {
   const body = match[2];
   const data = {};
 
+  let inTagsList = false;
   for (const line of frontmatter.split('\n')) {
-    if (line.startsWith('title:')) data.title = line.slice(6).trim().replace(/^['"]|['"]$/g, '');
-    if (line.startsWith('date:')) data.date = line.slice(5).trim().replace(/^['"]|['"]$/g, '');
-    if (line.startsWith('slug:')) data.slug = line.slice(5).trim();
-    if (line.startsWith('tags:')) data.tags = [];
-    if (line.startsWith('- ')) data.tags?.push(line.slice(2).trim());
+    if (line.startsWith('title:')) {
+      inTagsList = false;
+      data.title = line.slice(6).trim().replace(/^['"]|['"]$/g, '');
+    } else if (line.startsWith('date:')) {
+      inTagsList = false;
+      data.date = line.slice(5).trim().replace(/^['"]|['"]$/g, '');
+    } else if (line.startsWith('slug:')) {
+      inTagsList = false;
+      data.slug = line.slice(5).trim();
+    } else if (line.startsWith('tags:')) {
+      const rest = line.slice(5).trim();
+      if (rest.startsWith('[') && rest.endsWith(']')) {
+        inTagsList = false;
+        try {
+          const parsed = JSON.parse(rest);
+          data.tags = Array.isArray(parsed) ? parsed.map((t) => String(t).trim()).filter(Boolean) : [];
+        } catch {
+          const inner = rest.slice(1, -1).trim();
+          data.tags = inner
+            ? inner
+                .split(',')
+                .map((t) => t.trim().replace(/^['"]|['"]$/g, ''))
+                .filter(Boolean)
+            : [];
+        }
+      } else {
+        inTagsList = true;
+        data.tags = [];
+      }
+    } else if (inTagsList && line.startsWith('- ')) {
+      const rawTag = line.slice(2).trim();
+      const unquoted =
+        (rawTag.startsWith("'") && rawTag.endsWith("'")) ||
+        (rawTag.startsWith('"') && rawTag.endsWith('"'))
+          ? rawTag.slice(1, -1)
+          : rawTag;
+      data.tags?.push(unquoted);
+    } else if (line.trim() !== '') {
+      inTagsList = false;
+    }
   }
 
   return { data, body };

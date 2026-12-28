@@ -48,12 +48,38 @@ export function suggestDefaults(now = new Date()) {
 }
 
 /**
+ * Sanitize an audio filename for use as the last segment of an R2 object key / public URL.
+ * Preserves readable names (including Hebrew or ASCII letters/digits/dots/dashes/underscores),
+ * collapses whitespace to `-`, and strips URL-unsafe characters.
+ *
+ * @param {string} filename
+ * @param {string|number} [fallbackBasename='audio']
+ * @returns {string}
+ */
+export function sanitizeAudioKeyName(filename, fallbackBasename = 'audio') {
+  const base = path.basename(String(filename || '')).trim();
+  const cleaned = base
+    .replace(/[\x00-\x1f\x7f#?%\\"'<>`]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[.-]+|[.-]+$/g, '');
+  if (!cleaned) {
+    return `${fallbackBasename}.mp3`;
+  }
+  return cleaned;
+}
+
+/**
  * @param {{
  *   repoRoot: string,
  *   year: string|number,
  *   month: string|number,
  *   number: string|number,
  *   audioExt?: string,
+ *   audioFilename?: string,
+ *   r2Key?: string,
+ *   slug?: string,
+ *   audioUrl?: string,
  *   publicBaseUrl?: string,
  * }} input
  */
@@ -66,8 +92,20 @@ export function buildEpisodePaths(input) {
 
   const relMd = path.join('src', 'content', 'episodes', year, month, `${number}.md`);
   const relImagesDir = path.join('public', 'images', 'episodes', year, month, number);
-  const r2Key = `episodes/${year}/${month}/${number}.${audioExt}`;
-  const slug = `${year}/${month}/${number}.html`;
+
+  const customR2Key = String(input.r2Key || '').trim().replace(/^\/+/, '');
+  const r2Key = customR2Key
+    ? customR2Key
+    : input.audioFilename
+      ? `episodes/${year}/${month}/${sanitizeAudioKeyName(input.audioFilename, number)}`
+      : `episodes/${year}/${month}/${number}.${audioExt}`;
+
+  const customSlug = String(input.slug || '').trim().replace(/^\/+/, '');
+  const slug = customSlug || `${year}/${month}/${number}.html`;
+
+  const customAudioUrl = String(input.audioUrl || '').trim();
+  const audioUrl = customAudioUrl || `${publicBaseUrl}/${r2Key}`;
+
   const publicImageBase = `/images/episodes/${year}/${month}/${number}`;
 
   return {
@@ -76,7 +114,7 @@ export function buildEpisodePaths(input) {
     number,
     slug,
     r2Key,
-    audioUrl: `${publicBaseUrl}/${r2Key}`,
+    audioUrl,
     publicImageBase,
     mdPath: path.join(input.repoRoot, relMd),
     imagesDir: path.join(input.repoRoot, relImagesDir),

@@ -1,6 +1,6 @@
 /**
  * Serialize episode markdown matching existing Kedma frontmatter style.
- * Omits Spotify (future phase). Omits undefined/empty optional fields.
+ * Omits undefined/empty optional fields.
  *
  * @param {{
  *   title: string,
@@ -12,7 +12,8 @@
  *   audioUrl: string,
  *   audioFile: string,
  *   duration: string,
- *   period?: number,
+ *   spotify?: string,
+ *   period?: number|string,
  *   periodName?: string,
  *   body: string,
  * }} fields
@@ -44,6 +45,10 @@ export function serializeEpisodeMarkdown(fields) {
   lines.push(`audioFile: ${yamlScalar(fields.audioFile)}`);
   lines.push(`duration: '${fields.duration}'`);
 
+  if (fields.spotify?.trim()) {
+    lines.push(`spotify: ${fields.spotify.trim()}`);
+  }
+
   if (fields.period !== undefined && fields.period !== null && fields.period !== '') {
     const n = Number(fields.period);
     if (!Number.isFinite(n)) throw new Error('period must be a number');
@@ -60,6 +65,47 @@ export function serializeEpisodeMarkdown(fields) {
   const withTrailing =
     normalizedBody === '' || normalizedBody.endsWith('\n') ? normalizedBody : `${normalizedBody}\n`;
   return `${lines.join('\n')}\n\n${withTrailing}`;
+}
+
+/**
+ * Tolerant serializer for live Markdown tab preview during editing.
+ * Renders all present fields without throwing on empty required fields.
+ * @param {Record<string, any>} fields
+ */
+export function serializeEpisodeMarkdownDraft(fields) {
+  const tags = Array.isArray(fields.tags) ? fields.tags : [];
+  const lines = [
+    '---',
+    `title: ${yamlScalar(fields.title || '')}`,
+    `date: '${fields.date || ''}'`,
+    `slug: ${fields.slug || ''}`,
+    `tags: ${JSON.stringify(tags)}`,
+    `image: ${fields.image || ''}`,
+  ];
+
+  if (fields.imageCaption?.trim()) {
+    lines.push(`imageCaption: ${yamlScalar(fields.imageCaption.trim())}`);
+  }
+
+  lines.push(`audioUrl: ${fields.audioUrl || ''}`);
+  lines.push(`audioFile: ${yamlScalar(fields.audioFile || '')}`);
+  lines.push(`duration: '${fields.duration || ''}'`);
+
+  if (fields.spotify?.trim()) {
+    lines.push(`spotify: ${fields.spotify.trim()}`);
+  }
+
+  if (fields.period !== undefined && fields.period !== null && String(fields.period).trim() !== '') {
+    lines.push(`period: ${String(fields.period).trim()}`);
+  }
+
+  if (fields.periodName?.trim()) {
+    lines.push(`periodName: ${yamlScalar(fields.periodName.trim())}`);
+  }
+
+  lines.push('---');
+  const body = (fields.body ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/^\n+/, '');
+  return `${lines.join('\n')}\n\n${body}`;
 }
 
 /** Quote when needed for YAML scalar safety. */

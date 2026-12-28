@@ -24,6 +24,39 @@ export function runGit(repoRoot, args) {
   });
 }
 
+function remoteToWebUrl(remoteUrl) {
+  const s = String(remoteUrl || '').trim();
+  const httpsMatch = s.match(/^https:\/\/github\.com\/([^/]+)\/([^/.]+)(?:\.git)?\/?$/i);
+  if (httpsMatch) return `https://github.com/${httpsMatch[1]}/${httpsMatch[2]}`;
+  const sshMatch = s.match(/^git@github\.com:([^/]+)\/([^/.]+)(?:\.git)?$/i);
+  if (sshMatch) return `https://github.com/${sshMatch[1]}/${sshMatch[2]}`;
+  return '';
+}
+
+/**
+ * Inspect current git branch, dirty working tree files, and origin web URL.
+ * @param {string} repoRoot
+ */
+export async function getGitStatus(repoRoot) {
+  const [{ stdout: branchOut }, { stdout: statusOut }, remoteOut] = await Promise.all([
+    runGit(repoRoot, ['branch', '--show-current']),
+    runGit(repoRoot, ['status', '--porcelain']),
+    runGit(repoRoot, ['remote', 'get-url', 'origin']).catch(() => ({ stdout: '' })),
+  ]);
+  const dirtyFiles = statusOut
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter(Boolean);
+  const remoteUrl = remoteOut.stdout.trim();
+  return {
+    branch: branchOut.trim() || 'HEAD',
+    dirtyFiles,
+    dirtyCount: dirtyFiles.length,
+    remoteUrl,
+    repoWebUrl: remoteToWebUrl(remoteUrl),
+  };
+}
+
 /**
  * Commit episode paths on the current branch, then push that commit to origin/main.
  * Uses `HEAD:main` so a feature-branch worktree still updates production main.
@@ -31,6 +64,7 @@ export function runGit(repoRoot, args) {
  * @param {{
  *   repoRoot: string,
  *   paths: string[],
+ *   optionalPaths?: string[],
  *   message: string,
  *   dryRun?: boolean,
  *   remote?: string,
@@ -41,6 +75,7 @@ export async function gitPublish(options) {
   const {
     repoRoot,
     paths,
+    optionalPaths = [],
     message,
     dryRun = false,
     remote = 'origin',
@@ -56,8 +91,19 @@ export async function gitPublish(options) {
   const { stdout: currentBranchOut } = await runGit(repoRoot, ['branch', '--show-current']);
   const currentBranch = currentBranchOut.trim();
 
-  await runGit(repoRoot, ['add', '--', ...paths]);
+  const toStage = [...paths];
+  for (const opt of optionalPaths) {
+    const { stdout: st } = await runGit(repoRoot, ['status', '--porcelain', '--', opt]).catch(() => ({ stdout: '' }));
+    if (st.trim()) {
+      toStage.push(opt);
+    }
+  }
+
+  await runGit(repoRoot, ['add', '--', ...toStage]);
   await runGit(repoRoot, ['commit', '-m', message]);
+
+  const { stdout: hashOut } = await runGit(repoRoot, ['rev-parse', '--short', 'HEAD']);
+  const commitHash = hashOut.trim();
 
   // Push current HEAD to the deploy branch (main), not "local main" which may lag.
   await runGit(repoRoot, ['push', remote, `HEAD:${branch}`]);
@@ -67,5 +113,7 @@ export async function gitPublish(options) {
     dryRun: false,
     fromBranch: currentBranch,
     toBranch: branch,
+    commitHash,
+    stagedPaths: toStage,
   };
 }

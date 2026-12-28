@@ -3,66 +3,465 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>קדמא — פרסום פרק מקומי</title>
+    <title>קדמא — עורך ופרסום פרקים</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Noto+Sans+Hebrew:wght@400;500;600;700&family=Noto+Serif+Hebrew:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="top">
-      <div>
-        <p class="eyebrow">כלי מקומי בלבד · לא בפריסה</p>
-        <h1>פרסום פרק חדש</h1>
+    <header class="topbar">
+      <div class="topbar-brand">
+        <p class="eyebrow">כלי מקומי בלבד · 127.0.0.1</p>
+        <h1 id="topbarTitle">קדמא — פרסום פרק חדש</h1>
       </div>
-      <p id="dryRunBadge" class="badge hidden">DRY RUN</p>
+
+      <nav class="view-nav" aria-label="מעבר בין מסכים">
+        <button type="button" id="navEditorBtn" class="nav-tab active">עורך פרק</button>
+        <button type="button" id="navEpisodesBtn" class="nav-tab">
+          כל הפרקים <span id="episodesCountBadge" class="nav-count"></span>
+        </button>
+      </nav>
+
+      <div class="topbar-controls">
+        <button type="button" id="r2StatusPill" class="pill pill-muted" title="לחץ לבדיקת חיבור מחדש">
+          <span class="pill-dot"></span>
+          <span id="r2StatusText">בודק R2…</span>
+        </button>
+        <span id="gitStatusPill" class="pill pill-muted" title="ענף Git נוכחי">
+          <span class="pill-dot"></span>
+          <span id="gitStatusText">Git…</span>
+        </span>
+        <span id="draftStatus" class="draft-indicator">מוכן</span>
+        <button type="button" id="resetDraftBtn" class="btn-ghost-sm">אפס טיוטה</button>
+        <button type="button" id="openPublishBtn" class="btn-primary">אישור ופרסום…</button>
+      </div>
     </header>
 
-    <main class="layout">
-      <form id="episodeForm" class="panel">
-        <fieldset>
-          <legend>מזהים</legend>
-          <div class="row">
-            <label>מספר פרק <input name="number" id="number" required /></label>
-            <label>שנה <input name="year" id="year" required /></label>
-            <label>חודש <input name="month" id="month" required pattern="\d{2}" /></label>
-            <label>תאריך <input name="date" id="date" type="date" required /></label>
-          </div>
-        </fieldset>
+    <div id="editModeBanner" class="edit-banner hidden" role="status">
+      <div>
+        <span>מצב עריכת פרק קיים:</span>
+        <strong id="editModeLabel"></strong>
+      </div>
+      <button type="button" id="exitEditModeBtn" class="btn-chip">חזור ליצירת פרק חדש</button>
+    </div>
 
-        <fieldset>
-          <legend>מטא־דאטה</legend>
-          <label>כותרת <input name="title" id="title" required /></label>
-          <label>כיתוב לתמונה ראשית <input name="imageCaption" id="imageCaption" /></label>
-          <div class="row">
-            <label>תקופה (מספר) <input name="period" id="period" type="number" /></label>
-            <label>שם תקופה <input name="periodName" id="periodName" /></label>
-          </div>
-          <label>תגיות (מופרדות בפסיק) <input name="tags" id="tags" /></label>
-          <label>משך (מה־MP3) <input name="duration" id="duration" readonly required placeholder="יופיע אחרי העלאת אודיו" /></label>
-        </fieldset>
-
-        <fieldset>
-          <legend>קבצים</legend>
-          <label>אודיו (MP3) <input name="audio" id="audio" type="file" accept="audio/*,.mp3,.m4a" required /></label>
-          <label>תמונה ראשית <input name="cover" id="cover" type="file" accept="image/*" required /></label>
-          <label>תמונות לגוף הפרק <input name="bodyImages" id="bodyImages" type="file" accept="image/*" multiple /></label>
-        </fieldset>
-
-        <fieldset>
-          <legend>תוכן Markdown</legend>
-          <textarea name="body" id="body" rows="16" required placeholder="הדבק כאן את תוכן הפרק..."></textarea>
-        </fieldset>
-
-        <div class="actions">
-          <button type="button" id="previewBtn">תצוגה מקדימה</button>
-          <button type="button" id="publishBtn" disabled>פרסם</button>
+    <section id="episodesScreen" class="episodes-screen hidden" aria-label="רשימת כל הפרקים">
+      <div class="episodes-screen-header">
+        <div>
+          <h2>כל הפרקים באתר</h2>
+          <p id="episodesShowingCount" class="muted small">טוען…</p>
         </div>
-        <p id="formStatus" class="status" role="status"></p>
-      </form>
+        <button type="button" id="newEpisodeFromListBtn" class="btn-primary">+ פרק חדש</button>
+      </div>
 
-      <section class="panel preview" id="previewPanel" hidden>
-        <h2>תצוגה מקדימה</h2>
-        <article id="previewArticle" class="episode-preview"></article>
+      <div class="episodes-filter-bar">
+        <input
+          type="text"
+          id="episodeSearchInput"
+          placeholder="חפש לפי מספר, כותרת, תקופה, תגית או תאריך…"
+        />
+        <select id="episodeYearFilter" aria-label="סינון לפי שנה">
+          <option value="">כל השנים</option>
+        </select>
+      </div>
+
+      <div id="episodesLoadError" class="episodes-error-box hidden" role="alert"></div>
+
+      <div id="episodesListContainer" class="episodes-list"></div>
+    </section>
+
+    <main id="editorWorkspace" class="workspace">
+      <!-- Right Column: Editor & Metadata -->
+      <section class="editor-column">
+        <!-- 1. Spotify & Metadata -->
+        <div class="card">
+          <div class="card-header">
+            <h2>1. ספוטיפיי ומטא־דאטה</h2>
+          </div>
+
+          <div class="spotify-row">
+            <label class="field grow">
+              <span>קישור לפרק ב-Spotify</span>
+              <input
+                type="url"
+                id="spotify"
+                name="spotify"
+                dir="ltr"
+                placeholder="https://open.spotify.com/episode/..."
+              />
+            </label>
+            <button type="button" id="fetchSpotifyBtn" class="btn-secondary">ייבא מספוטיפיי</button>
+          </div>
+          <p id="spotifyStatus" class="field-hint" hidden></p>
+
+          <div id="spotifyOffer" class="offer-banner hidden">
+            <p id="spotifyOfferText"></p>
+            <div class="offer-actions">
+              <button type="button" id="applySpotifyTitleBtn" class="btn-chip hidden">החלף כותרת</button>
+              <button type="button" id="applySpotifyBodyBtn" class="btn-chip hidden">החלף תוכן</button>
+              <button type="button" id="appendSpotifyBodyBtn" class="btn-chip hidden">הוסף לסוף התוכן</button>
+              <button type="button" id="applySpotifyDurationBtn" class="btn-chip hidden">החלף משך</button>
+              <button type="button" id="dismissSpotifyOfferBtn" class="btn-chip-ghost">סגור</button>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>כותרת הפרק <em class="req">*</em></span>
+            <input type="text" id="title" name="title" placeholder="פרק 80 • …" required />
+          </label>
+
+          <div class="grid-4">
+            <label class="field">
+              <span>מספר פרק <em class="req">*</em></span>
+              <input type="text" id="number" name="number" required />
+            </label>
+            <label class="field">
+              <span>תאריך <em class="req">*</em></span>
+              <input type="date" id="date" name="date" required />
+            </label>
+            <label class="field">
+              <span>שנה <em class="req">*</em></span>
+              <input type="text" id="year" name="year" pattern="\d{4}" required />
+            </label>
+            <label class="field">
+              <span>חודש <em class="req">*</em></span>
+              <input type="text" id="month" name="month" pattern="\d{2}" placeholder="01" required />
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>שם תקופה</span>
+              <input type="text" id="periodName" name="periodName" list="periodsList" placeholder="למשל: המאה ה-16" />
+              <datalist id="periodsList"></datalist>
+            </label>
+            <label class="field">
+              <span>שנה למיון תקופה (תומך במינוס לפנה״ס)</span>
+              <input type="number" id="period" name="period" placeholder="למשל: 1550 או -167" />
+            </label>
+          </div>
+
+          <div class="field">
+            <span>תגיות</span>
+            <div class="tag-input-box" id="tagBox">
+              <div id="tagChips" class="tag-chips"></div>
+              <input
+                type="text"
+                id="tagInput"
+                list="tagsList"
+                placeholder="הקלד תגית ולחץ Enter או פסיק…"
+              />
+            </div>
+            <datalist id="tagsList"></datalist>
+          </div>
+        </div>
+
+        <!-- 2. Audio & Cloudflare R2 -->
+        <div class="card">
+          <div class="card-header">
+            <h2>2. קובץ אודיו ו-Cloudflare R2</h2>
+            <span id="audioUploadedBadge" class="badge-ok hidden">הועלה ל-R2</span>
+          </div>
+
+          <div class="dropzone" id="audioDropzone" tabindex="0">
+            <input type="file" id="audioFileInput" accept="audio/*,.mp3,.m4a" hidden />
+            <div class="dropzone-content">
+              <strong id="audioDropLabel">גרור לכאן קובץ MP3 / M4A או לחץ לבחירה</strong>
+              <span id="audioDropMeta" class="muted">הקובץ נשמר פעם אחת וממופה אוטומטית ל-Cloudflare R2</span>
+            </div>
+          </div>
+
+          <audio id="audioPreviewPlayer" controls class="audio-inline-player hidden"></audio>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>משך הפרק (HH:MM:SS) <em class="req">*</em></span>
+              <input type="text" id="duration" name="duration" dir="ltr" placeholder="00:42:00" />
+            </label>
+            <label class="field">
+              <span>שם הקובץ המקורי (audioFile)</span>
+              <input type="text" id="audioFile" name="audioFile" dir="auto" placeholder="p80-topic.mp3" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>נתיב ב-R2 (key ב-bucket <code id="r2BucketName">kedma-audio</code>)</span>
+            <div class="input-with-reset">
+              <input type="text" id="r2Key" name="r2Key" dir="ltr" placeholder="episodes/2026/12/p80-topic.mp3" />
+              <button type="button" id="resetR2KeyBtn" class="btn-chip-ghost" title="אפס לברירת מחדל">אפס</button>
+            </div>
+            <span class="field-hint ltr-hint" id="audioUrlHint"></span>
+          </label>
+
+          <div class="inline-actions">
+            <button type="button" id="checkR2Btn" class="btn-secondary">בדוק קיום ב-R2</button>
+            <button type="button" id="uploadR2Btn" class="btn-secondary" disabled>העלה עכשיו ל-R2</button>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="skipR2Upload" />
+              <span>השתמש בקובץ שכבר קיים ב-R2 (דלג על העלאה)</span>
+            </label>
+          </div>
+          <p id="r2ActionStatus" class="field-hint" hidden></p>
+        </div>
+
+        <!-- 3. Cover Image -->
+        <div class="card">
+          <div class="card-header">
+            <h2>3. תמונה ראשית (Cover)</h2>
+          </div>
+
+          <div class="cover-grid">
+            <div class="dropzone cover-dropzone" id="coverDropzone" tabindex="0">
+              <input type="file" id="coverFileInput" accept="image/*" hidden />
+              <img id="coverThumb" class="cover-thumb hidden" alt="" />
+              <div class="dropzone-content" id="coverDropText">
+                <strong>גרור תמונה ראשית או לחץ לבחירה</strong>
+                <span class="muted">PNG / JPEG / WebP</span>
+              </div>
+            </div>
+
+            <div class="cover-fields">
+              <label class="field">
+                <span>שם קובץ קאבר</span>
+                <div class="input-with-reset">
+                  <input type="text" id="coverFilename" name="coverFilename" dir="ltr" placeholder="cover.jpeg" />
+                  <button type="button" id="resetCoverNameBtn" class="btn-chip-ghost">אפס</button>
+                </div>
+              </label>
+              <label class="field">
+                <span>כיתוב לתמונה ראשית (אופציונלי)</span>
+                <input type="text" id="imageCaption" name="imageCaption" placeholder="תיאור קצר או קרדיט לתמונה" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Markdown Editor & Body Images -->
+        <div class="card">
+          <div class="card-header">
+            <h2>4. תוכן הפרק (Markdown) ותמונות</h2>
+            <span class="muted small">אפשר לגרור או להדביק תמונה (Cmd+V) ישירות לעורך</span>
+          </div>
+
+          <div class="toolbar" role="toolbar" aria-label="כלי עריכת Markdown">
+            <button type="button" data-md="h2" title="כותרת משנה">H2</button>
+            <button type="button" data-md="bold" title="הדגשה"><strong>B</strong></button>
+            <button type="button" data-md="italic" title="נטוי"><em>I</em></button>
+            <button type="button" data-md="link" title="קישור">🔗 קישור</button>
+            <button type="button" data-md="quote" title="ציטוט">❝ ציטוט</button>
+            <button type="button" data-md="br" title="שבירת שורה (שני רווחים)">↵ שורה</button>
+            <span class="toolbar-sep"></span>
+            <button type="button" id="insertImageBtn" title="הוספת תמונה עם כיתוב וקישור">🖼 הוסף תמונה</button>
+            <button type="button" id="insertYoutubeBtn" title="הטמעת סרטון YouTube">▶ YouTube</button>
+          </div>
+
+          <div class="editor-drop-wrap" id="editorDropWrap">
+            <textarea
+              id="body"
+              name="body"
+              rows="14"
+              placeholder="כתוב או הדבק כאן את תוכן הפרק…&#10;&#10;אפשר לגרור תמונות או להדביק צילום מסך ישירות לכאן."
+            ></textarea>
+            <div class="editor-drop-overlay" id="editorDropOverlay">שחרר כדי להעלות תמונה ולהכניס ל-Markdown</div>
+          </div>
+
+          <input type="file" id="bodyImagesInput" accept="image/*" multiple hidden />
+
+          <div class="images-tray-wrap">
+            <div class="images-tray-header">
+              <span>תמונות מצורפות לגוף הפרק</span>
+              <button type="button" id="addBodyImageBtn" class="btn-chip">+ העלה תמונות</button>
+            </div>
+            <div id="imagesTray" class="images-tray">
+              <p class="muted small">עדיין לא צורפו תמונות לגוף הפרק.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Advanced Paths -->
+        <details class="card advanced-panel">
+          <summary>5. נתיבים מתקדמים (ממולא אוטומטית, ניתן לעריכה)</summary>
+          <div class="advanced-body">
+            <label class="field">
+              <span>Slug (כתובת עמוד הפרק)</span>
+              <div class="input-with-reset">
+                <input type="text" id="slug" name="slug" dir="ltr" placeholder="2026/12/80.html" />
+                <button type="button" id="resetSlugBtn" class="btn-chip-ghost">אפס</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Audio URL (קישור ציבורי סופי)</span>
+              <div class="input-with-reset">
+                <input type="url" id="audioUrl" name="audioUrl" dir="ltr" placeholder="https://audio.kedma.xyz/episodes/..." />
+                <button type="button" id="resetAudioUrlBtn" class="btn-chip-ghost">אפס</button>
+              </div>
+            </label>
+            <div class="path-preview-list">
+              <div><span>קובץ Markdown:</span> <code dir="ltr" id="mdPathPreview"></code></div>
+              <div><span>תיקיית תמונות:</span> <code dir="ltr" id="imagesDirPreview"></code></div>
+              <div><span>קישור באתר:</span> <code dir="ltr" id="siteUrlPreview"></code></div>
+            </div>
+            <p id="mdExistsWarning" class="warn-text hidden"></p>
+          </div>
+        </details>
       </section>
+
+      <!-- Left Column: Live Preview -->
+      <aside class="preview-column">
+        <div class="preview-shell">
+          <div class="preview-tabs">
+            <button type="button" class="tab-btn active" data-tab="visual">תצוגה מקדימה</button>
+            <button type="button" class="tab-btn" data-tab="markdown">קובץ Markdown</button>
+            <button type="button" id="copyMarkdownBtn" class="btn-chip-ghost ms-auto hidden">העתק Markdown</button>
+          </div>
+
+          <div id="visualPreviewTab" class="kedma-preview-canvas">
+            <article class="kedma-article">
+              <header class="kedma-header">
+                <p id="prevDate" class="kedma-date"></p>
+                <h1 id="prevTitle" class="kedma-episode-title">כותרת הפרק תופיע כאן</h1>
+
+                <div id="prevPlayPill" class="kedma-play-pill hidden">
+                  <span class="kedma-play-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  </span>
+                  <span>האזינו לפרק</span>
+                  <span id="prevDurationShort" class="kedma-play-duration"></span>
+                </div>
+
+                <div id="prevBadges" class="kedma-badges"></div>
+              </header>
+
+              <section class="kedma-episode-body">
+                <figure id="prevHeroFigure" class="kedma-hero-figure hidden">
+                  <img id="prevHeroImage" class="kedma-hero-image" alt="" />
+                  <figcaption id="prevHeroCaption" class="kedma-hero-caption hidden"></figcaption>
+                </figure>
+                <div id="prevBodyHtml" class="prose-kedma"></div>
+              </section>
+            </article>
+
+            <div id="prevAudioBar" class="kedma-audio-bar hidden">
+              <div class="kedma-audio-bar-title" id="prevAudioBarTitle"></div>
+              <audio id="prevBarAudio" controls></audio>
+            </div>
+          </div>
+
+          <div id="markdownPreviewTab" class="markdown-tab hidden">
+            <pre dir="ltr"><code id="markdownRawOutput"></code></pre>
+          </div>
+        </div>
+      </aside>
     </main>
+
+    <!-- Image Insert Dialog -->
+    <dialog id="imageInsertDialog" class="modal-dialog">
+      <form method="dialog" id="imageInsertForm" class="modal-card">
+        <h3>הוספת תמונה לגוף הפרק</h3>
+        <label class="field">
+          <span>קובץ תמונה <em class="req">*</em></span>
+          <input type="file" id="dlgImageFile" accept="image/*" required />
+        </label>
+        <label class="field">
+          <span>כיתוב / alt (יוצג מתחת לתמונה)</span>
+          <input type="text" id="dlgImageAlt" placeholder="למשל: עמוד מתוך כתב היד האבוד" />
+        </label>
+        <label class="field">
+          <span>קישור בלחיצה על התמונה (אופציונלי)</span>
+          <input type="url" id="dlgImageLink" dir="ltr" placeholder="https://..." />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="dlgImageCancel" class="btn-secondary">ביטול</button>
+          <button type="submit" class="btn-primary">העלה והכנס</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- YouTube Insert Dialog -->
+    <dialog id="youtubeDialog" class="modal-dialog">
+      <form method="dialog" id="youtubeForm" class="modal-card">
+        <h3>הטמעת סרטון YouTube</h3>
+        <label class="field">
+          <span>קישור ל-YouTube <em class="req">*</em></span>
+          <input type="url" id="dlgYtUrl" dir="ltr" placeholder="https://www.youtube.com/watch?v=..." required />
+        </label>
+        <label class="field">
+          <span>כיתוב מתחת לסרטון (אופציונלי)</span>
+          <input type="text" id="dlgYtCaption" placeholder="תיאור הסרטון" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="dlgYtCancel" class="btn-secondary">ביטול</button>
+          <button type="submit" class="btn-primary">הכנס סרטון</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Confirm & Publish Modal -->
+    <dialog id="publishModal" class="modal-dialog modal-wide">
+      <div class="modal-card">
+        <div id="publishSummaryView">
+          <h3 id="publishModalTitle">אישור פרסום פרק</h3>
+          <p id="publishValidationError" class="warn-text hidden"></p>
+
+          <ul id="publishChecklist" class="publish-checklist"></ul>
+
+          <label class="field">
+            <span>הודעת Git Commit</span>
+            <input type="text" id="commitMessage" placeholder="Add episode 80: ..." />
+          </label>
+
+          <div class="modal-options">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="dryRunToggle" />
+              <span>Dry Run (סימולציה בלבד — ללא העלאה ל-R2, ללא כתיבה וללא Push)</span>
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="runBuildToggle" checked />
+              <span>הרץ בניית אתר מקומית (<code>npm run build</code>) לפני Push</span>
+            </label>
+            <label class="checkbox-inline hidden" id="overwriteWrap">
+              <input type="checkbox" id="overwriteToggle" />
+              <span class="warn-text">הפרק כבר קיים בפרויקט — דרוס קובץ קיים</span>
+            </label>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" id="cancelPublishBtn" class="btn-secondary">ביטול</button>
+            <button type="button" id="confirmPublishBtn" class="btn-primary">אשר ופרסם</button>
+          </div>
+        </div>
+
+        <div id="publishProgressView" class="hidden">
+          <h3 id="publishProgressTitle">מפרסם את הפרק…</h3>
+          <ul id="progressSteps" class="progress-steps">
+            <li data-step="validate"><span class="step-icon">○</span><span class="step-text">אימות שדות וקבצים</span></li>
+            <li data-step="r2"><span class="step-icon">○</span><span class="step-text">העלאת אודיו ל-Cloudflare R2</span></li>
+            <li data-step="write-files"><span class="step-icon">○</span><span class="step-text">כתיבת Markdown ותמונות לפרויקט</span></li>
+            <li data-step="build"><span class="step-icon">○</span><span class="step-text">בניית האתר (search-index + astro build)</span></li>
+            <li data-step="git"><span class="step-icon">○</span><span class="step-text">Git commit &amp; push ל-main</span></li>
+          </ul>
+
+          <details id="buildLogDetails" class="build-log-details hidden">
+            <summary>לוג בנייה ופרטים</summary>
+            <pre dir="ltr" id="buildLogOutput"></pre>
+          </details>
+
+          <div id="publishResultBox" class="result-box hidden"></div>
+
+          <div class="modal-actions">
+            <button type="button" id="closeProgressBtn" class="btn-primary" disabled>סגור</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast hidden" role="status"></div>
 
     <script type="module" src="/app.js"></script>
   </body>

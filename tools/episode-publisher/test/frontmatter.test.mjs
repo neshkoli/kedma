@@ -35,6 +35,28 @@ describe('serializeEpisodeMarkdown', () => {
     assert.match(md, /---\n\nשורה ראשונה\n\nשורה שנייה\n$/);
   });
 
+  it('includes spotify right after duration when provided', () => {
+    const md = serializeEpisodeMarkdown({
+      title: 'פרק 79 • בדיקה',
+      date: '2026-11-03',
+      slug: '2026/11/79.html',
+      tags: [],
+      image: '/images/episodes/2026/11/79/cover.jpeg',
+      audioUrl: 'https://audio.kedma.xyz/episodes/2026/11/p79.mp3',
+      audioFile: 'p79.mp3',
+      duration: '00:42:23',
+      spotify: 'https://open.spotify.com/episode/abc123',
+      period: 1300,
+      periodName: 'המאה ה-14',
+      body: 'תוכן',
+    });
+
+    assert.match(
+      md,
+      /duration: '00:42:23'\nspotify: https:\/\/open\.spotify\.com\/episode\/abc123\nperiod: 1300\n/,
+    );
+  });
+
   it('omits empty optionals', () => {
     const md = serializeEpisodeMarkdown({
       title: 'T',
@@ -49,6 +71,7 @@ describe('serializeEpisodeMarkdown', () => {
     });
     assert.doesNotMatch(md, /imageCaption/);
     assert.doesNotMatch(md, /period/);
+    assert.doesNotMatch(md, /spotify/);
     assert.match(md, /tags: \[\]\n/);
   });
 });

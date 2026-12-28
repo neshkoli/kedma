@@ -25,37 +25,50 @@ async function pathExists(filePath) {
  *     audioUrl: string,
  *     audioFile: string,
  *     duration: string,
- *     period?: number,
+ *     spotify?: string,
+ *     period?: number|string,
  *     periodName?: string,
  *     body: string,
+ *     coverFileName?: string,
+ *     existingImage?: string,
  *   },
- *   cover: { buffer: Buffer, filename: string },
+ *   cover?: { buffer: Buffer, filename: string } | null,
  *   images?: Array<{ buffer: Buffer, filename: string }>,
  *   overwrite?: boolean,
  * }} options
  */
 export async function writeEpisodeFiles(options) {
-  const { paths, fields, cover, images = [], overwrite = false } = options;
+  const { paths, fields, cover = null, images = [], overwrite = false } = options;
 
   if (!overwrite && (await pathExists(paths.mdPath))) {
     throw new Error(`episode markdown already exists: ${paths.mdPath}`);
   }
 
-  await mkdir(paths.imagesDir, { recursive: true });
+  const written = [];
+  let coverSrc = '';
 
-  const coverName = path.basename(cover.filename);
-  const coverDest = path.join(paths.imagesDir, coverName);
-  await writeFile(coverDest, cover.buffer);
+  if (cover?.buffer) {
+    await mkdir(paths.imagesDir, { recursive: true });
+    const coverName = path.basename(fields.coverFileName || cover.filename);
+    const coverDest = path.join(paths.imagesDir, coverName);
+    await writeFile(coverDest, cover.buffer);
+    written.push(coverDest);
+    coverSrc = episodeImageSrc(paths.publicImageBase, coverName);
+  } else if (fields.existingImage?.trim()) {
+    coverSrc = fields.existingImage.trim();
+  } else {
+    throw new Error('cover image is required');
+  }
 
-  const written = [coverDest];
+  if (images.length > 0) {
+    await mkdir(paths.imagesDir, { recursive: true });
+  }
   for (const image of images) {
     const name = path.basename(image.filename);
     const dest = path.join(paths.imagesDir, name);
     await writeFile(dest, image.buffer);
     written.push(dest);
   }
-
-  const coverSrc = episodeImageSrc(paths.publicImageBase, coverName);
   const markdown = serializeEpisodeMarkdown({
     title: fields.title,
     date: fields.date,
@@ -66,6 +79,7 @@ export async function writeEpisodeFiles(options) {
     audioUrl: fields.audioUrl,
     audioFile: fields.audioFile,
     duration: fields.duration,
+    spotify: fields.spotify,
     period: fields.period,
     periodName: fields.periodName,
     body: fields.body,

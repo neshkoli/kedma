@@ -7,6 +7,7 @@ import {
   buildEpisodePaths,
   episodeImageSrc,
   findNextEpisodeNumber,
+  sanitizeAudioKeyName,
   suggestDefaults,
 } from '../lib/episode-paths.mjs';
 
@@ -37,6 +38,14 @@ describe('findNextEpisodeNumber', () => {
   });
 });
 
+describe('sanitizeAudioKeyName', () => {
+  it('collapses spaces and strips unsafe URL chars', () => {
+    assert.equal(sanitizeAudioKeyName('p79 - hameiri?.mp3', '79'), 'p79-hameiri.mp3');
+    assert.equal(sanitizeAudioKeyName('dir/sub/my audio #1.mp3', '80'), 'my-audio-1.mp3');
+    assert.equal(sanitizeAudioKeyName('   ', '80'), '80.mp3');
+  });
+});
+
 describe('buildEpisodePaths', () => {
   it('builds md, image, slug, and R2 paths', () => {
     const paths = buildEpisodePaths({
@@ -52,6 +61,33 @@ describe('buildEpisodePaths', () => {
     assert.equal(paths.publicImageBase, '/images/episodes/2026/08/78');
     assert.equal(paths.mdPath, path.join('/repo', 'src/content/episodes/2026/08/78.md'));
     assert.equal(paths.imagesDir, path.join('/repo', 'public/images/episodes/2026/08/78'));
+  });
+
+  it('defaults r2Key from audioFilename when provided', () => {
+    const paths = buildEpisodePaths({
+      repoRoot: '/repo',
+      year: 2026,
+      month: 11,
+      number: 79,
+      audioFilename: 'p79 hameiri.mp3',
+    });
+    assert.equal(paths.r2Key, 'episodes/2026/11/p79-hameiri.mp3');
+    assert.equal(paths.audioUrl, 'https://audio.kedma.xyz/episodes/2026/11/p79-hameiri.mp3');
+  });
+
+  it('respects explicit slug, r2Key, and audioUrl overrides', () => {
+    const paths = buildEpisodePaths({
+      repoRoot: '/repo',
+      year: 2026,
+      month: 11,
+      number: 79,
+      slug: '/custom/79.html',
+      r2Key: '/custom/audio.mp3',
+      audioUrl: 'https://cdn.example.com/audio.mp3',
+    });
+    assert.equal(paths.slug, 'custom/79.html');
+    assert.equal(paths.r2Key, 'custom/audio.mp3');
+    assert.equal(paths.audioUrl, 'https://cdn.example.com/audio.mp3');
   });
 });
 
